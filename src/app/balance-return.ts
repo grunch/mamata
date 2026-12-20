@@ -25,10 +25,17 @@ export function canCopy(): boolean {
   return typeof navigator.clipboard?.writeText === 'function'
 }
 
-// Copia sin esperar: la página se abre igual aunque falle (por ejemplo, permiso negado). Para
-// ese caso las pantallas muestran siempre el número, para escribirlo si no se pega.
-export function copyToClipboard(text: string): void {
-  if (canCopy()) navigator.clipboard.writeText(text).catch(() => undefined)
+// Dice si se pudo copiar, sin lanzar: quien abre la página no la espera, porque se abre igual
+// aunque falle (por ejemplo, permiso negado). Para ese caso la app muestra siempre el número,
+// y el panel dice dónde verlo.
+export async function copyToClipboard(text: string): Promise<boolean> {
+  if (!canCopy()) return false
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    return false
+  }
 }
 
 // Devuelve la tarjeta pendiente una sola vez ("Ahora no" no vuelve a preguntar).
