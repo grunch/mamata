@@ -181,7 +181,7 @@ describe('cards section', () => {
     input(el, 'Código').value = 'no sé'
     el.querySelector('form')!.requestSubmit()
     await flush()
-    expect(text(el.querySelector('.error')!)).toContain('16 números')
+    expect(text(el.querySelector('.error')!)).toContain('No reconozco ese código')
 
     input(el, 'Código').value = 'https://tienda.ohgiftcard.com.ar/redeem?redeemCode=1111222233334444'
     input(el, 'Monto inicial').value = '50.000'
@@ -195,6 +195,27 @@ describe('cards section', () => {
       initialAmount: 50000,
       expiresOn: '2027-01-31',
       brands: ['Día', 'Carrefour'],
+    })
+  })
+
+  it('saves an Okyapp card from its link and picks the provider by itself', async () => {
+    const ctx = makeCtx()
+    const el = mount(cardsSection(ctx))
+    button(el, 'Nueva tarjeta').click()
+
+    input(el, 'Nombre').value = 'Día'
+    input(el, 'Código').value = 'https://canjea.okyapp.com/vouchers/?=UXQ3NjVaWTJ4a0Nq'
+    input(el, 'Monto inicial').value = '300000'
+    input(el, 'Vence el').value = '2027-06-17'
+    el.querySelector('form')!.requestSubmit()
+    await flush()
+
+    expect(el.querySelector('.error')?.textContent ?? '').toBe('')
+    expect(ctx.session.content.giftCards.at(-1)).toMatchObject({
+      label: 'Día',
+      providerId: 'okyapp',
+      redeemCode: 'UXQ3NjVaWTJ4a0Nq',
+      initialAmount: 300000,
     })
   })
 

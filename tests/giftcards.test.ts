@@ -6,7 +6,7 @@ import {
   looksTooHigh,
   parseAmountInput,
 } from '../src/shared/balance.ts'
-import { balanceUrl, parseRedeemInput, PROVIDERS } from '../src/shared/providers.ts'
+import { balanceUrl, parseCardInput, PROVIDERS } from '../src/shared/providers.ts'
 import { sampleContent } from './fixtures.ts'
 
 const card = () => {
@@ -28,25 +28,55 @@ describe('providers', () => {
     expect(balanceUrl({ ...card(), providerId: 'otro' })).toBeNull()
   })
 
+  it('registers Okyapp and builds its balance url with the code as is', () => {
+    expect(PROVIDERS.okyapp?.name).toBe('Okyapp')
+    expect(balanceUrl({ ...card(), providerId: 'okyapp', redeemCode: 'Ab+c/dEf9==' })).toBe(
+      'https://canjea.okyapp.com/vouchers/?=Ab+c/dEf9==',
+    )
+  })
+
   it('encodes the code safely', () => {
     expect(balanceUrl({ ...card(), redeemCode: 'a&b' })).toContain('redeemCode=a%26b')
   })
 })
 
-describe('parseRedeemInput', () => {
-  it('accepts a 16-digit code with spaces', () => {
-    expect(parseRedeemInput('0000 1111 2222 3333')).toBe('0000111122223333')
+describe('parseCardInput', () => {
+  it('accepts a 16-digit code with spaces for oh! Gift Card', () => {
+    expect(parseCardInput('0000 1111 2222 3333', 'ohgiftcard')).toEqual({
+      providerId: 'ohgiftcard',
+      redeemCode: '0000111122223333',
+    })
   })
 
-  it('extracts the code from a balance url', () => {
-    expect(parseRedeemInput('https://tienda.ohgiftcard.com.ar/redeem?redeemCode=0000111122223333')).toBe(
-      '0000111122223333',
-    )
+  it('extracts the code from an oh! Gift Card balance url', () => {
+    expect(parseCardInput('https://tienda.ohgiftcard.com.ar/redeem?redeemCode=0000111122223333', 'ohgiftcard')).toEqual({
+      providerId: 'ohgiftcard',
+      redeemCode: '0000111122223333',
+    })
+  })
+
+  it('recognizes an Okyapp link even if another provider is selected', () => {
+    expect(parseCardInput('https://canjea.okyapp.com/vouchers/?=UXQ3NjVaWTJ4a0Nq', 'ohgiftcard')).toEqual({
+      providerId: 'okyapp',
+      redeemCode: 'UXQ3NjVaWTJ4a0Nq',
+    })
+  })
+
+  it('keeps + / and = of an Okyapp code as they are', () => {
+    expect(parseCardInput(' https://canjea.okyapp.com/vouchers/?=Ab+c/dEf9== ', 'okyapp')?.redeemCode).toBe('Ab+c/dEf9==')
+  })
+
+  it('accepts a bare Okyapp code when Okyapp is selected', () => {
+    expect(parseCardInput('UXQ3NjVaWTJ4a0Nq', 'okyapp')).toEqual({ providerId: 'okyapp', redeemCode: 'UXQ3NjVaWTJ4a0Nq' })
   })
 
   it('rejects anything else', () => {
-    expect(parseRedeemInput('hola')).toBeNull()
-    expect(parseRedeemInput('https://example.com/?x=1')).toBeNull()
+    expect(parseCardInput('hola', 'ohgiftcard')).toBeNull()
+    expect(parseCardInput('UXQ3NjVaWTJ4a0Nq', 'ohgiftcard')).toBeNull()
+    expect(parseCardInput('https://example.com/?x=1', 'ohgiftcard')).toBeNull()
+    expect(parseCardInput('https://canjea.okyapp.com/vouchers/', 'okyapp')).toBeNull()
+    expect(parseCardInput('https://canjea.okyapp.com/vouchers/?=abc&x#y', 'okyapp')).toBeNull()
+    expect(parseCardInput('123', 'otro')).toBeNull()
   })
 })
 

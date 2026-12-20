@@ -1,7 +1,7 @@
 import { h } from '../../app/ui.ts'
 import { currentBalance, formatMoney, parseAmountInput } from '../../shared/balance.ts'
 import type { GiftCard } from '../../shared/model.ts'
-import { balanceUrl, parseRedeemInput, PROVIDERS } from '../../shared/providers.ts'
+import { balanceUrl, parseCardInput, PROVIDERS } from '../../shared/providers.ts'
 import type { AdminContext } from '../context.ts'
 import { addAdminBalance, moveToTrash, newId, upsert } from '../draft.ts'
 import { field, fileInput, formError, selectInput, showError, smallButton, textInput } from '../forms.ts'
@@ -22,10 +22,12 @@ function cardForm(ctx: AdminContext, existing: GiftCard | null, onDone: () => vo
 
   const save = async (event: Event) => {
     event.preventDefault()
-    const redeemCode = parseRedeemInput(code.value)
+    const parsed = parseCardInput(code.value, provider.value)
     const initialAmount = parseAmountInput(amount.value)
     if (!label.value.trim()) return showError(error, 'Falta el nombre de la tarjeta.')
-    if (!redeemCode) return showError(error, 'El código tiene que tener 16 números (o pegá el link de "Consultar saldo").')
+    if (!parsed) {
+      return showError(error, 'No reconozco ese código. Pegá el link de "Consultar saldo" de la tarjeta (o los 16 números de una oh! Gift Card).')
+    }
     if (initialAmount === null) return showError(error, 'El monto inicial no es válido.')
     if (!/^\d{4}-\d{2}-\d{2}$/.test(expires.value)) return showError(error, 'Falta la fecha de vencimiento.')
 
@@ -40,9 +42,9 @@ function cardForm(ctx: AdminContext, existing: GiftCard | null, onDone: () => vo
     }
     const card: GiftCard = {
       id: existing?.id ?? newId(),
-      providerId: provider.value,
+      providerId: parsed.providerId,
       label: label.value.trim(),
-      redeemCode,
+      redeemCode: parsed.redeemCode,
       brands: brands.value.split(',').map((b) => b.trim()).filter(Boolean),
       initialAmount,
       currency: 'ARS',
@@ -60,7 +62,7 @@ function cardForm(ctx: AdminContext, existing: GiftCard | null, onDone: () => vo
     h('h2', { text: existing ? 'Editar tarjeta' : 'Nueva tarjeta' }),
     field('Nombre (como lo va a ver)', label),
     field('Proveedor', provider),
-    field('Código de canje o link de "Consultar saldo"', code, 'Es el número de 16 dígitos de la tarjeta.'),
+    field('Código de canje o link de "Consultar saldo"', code, 'Pegá el link de "Consultar saldo". En oh! Gift Card también sirve el número de 16 dígitos.'),
     field('Dónde se puede usar (separado por comas)', brands),
     field('Monto inicial ($)', amount),
     field('Vence el', expires),

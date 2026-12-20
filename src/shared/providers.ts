@@ -6,44 +6,74 @@ export interface Provider {
   id: string
   name: string
   color: string
-  // {codigo} se reemplaza por el código de canje de la tarjeta.
-  balanceUrlTemplate: string
-  balanceUrlParam: string
+  // Dominio de la página de saldo: se reconoce el proveedor por el link y se muestra en la explicación.
+  host: string
+  // Cómo es el código de canje de este proveedor.
+  codePattern: RegExp
+  // Arma el link de "Consultar saldo" a partir del código.
+  balanceUrl: (code: string) => string
+  // Saca el código de un link de "Consultar saldo" (ya se comprobó que es de este dominio).
+  codeFromUrl: (url: URL) => string | null
 }
+
+const OH_CODE = /^\d{16}$/
+// Okyapp usa un código cifrado (letras, números y + / = de base64) después de "?=".
+const OKYAPP_CODE = /^[A-Za-z0-9+/=_-]{8,512}$/
 
 export const PROVIDERS: Record<string, Provider> = {
   ohgiftcard: {
     id: 'ohgiftcard',
     name: 'oh! Gift Card',
     color: '#471e90',
-    balanceUrlTemplate: 'https://tienda.ohgiftcard.com.ar/redeem?redeemCode={codigo}',
-    balanceUrlParam: 'redeemCode',
+    host: 'tienda.ohgiftcard.com.ar',
+    codePattern: OH_CODE,
+    balanceUrl: (code) => `https://tienda.ohgiftcard.com.ar/redeem?redeemCode=${encodeURIComponent(code)}`,
+    codeFromUrl: (url) => url.searchParams.get('redeemCode'),
+  },
+  okyapp: {
+    id: 'okyapp',
+    name: 'Okyapp',
+    color: '#0b6e4f',
+    host: 'canjea.okyapp.com',
+    codePattern: OKYAPP_CODE,
+    // El código va tal cual: el patrón ya garantiza que no tiene caracteres que rompan el link.
+    balanceUrl: (code) => `https://canjea.okyapp.com/vouchers/?=${code}`,
+    // Se lee el texto crudo: searchParams convertiría los "+" en espacios.
+    codeFromUrl: (url) => (url.search.startsWith('?=') ? url.search.slice(2) : null),
   },
 }
 
 export function balanceUrl(card: GiftCard): string | null {
   const provider = PROVIDERS[card.providerId]
   if (!provider) return null
-  return provider.balanceUrlTemplate.replace('{codigo}', encodeURIComponent(card.redeemCode))
+  return provider.balanceUrl(card.redeemCode)
 }
 
-const REDEEM_CODE = /^\d{16}$/
+export interface ParsedCard {
+  providerId: string
+  redeemCode: string
+}
 
-// Acepta el código (con o sin espacios) o el link de consulta de saldo del proveedor.
-export function parseRedeemInput(input: string): string | null {
+// Acepta el link de "Consultar saldo" de cualquier proveedor (y entonces el proveedor sale del
+// link) o el código suelto del proveedor elegido (en oh! Gift Card, con o sin espacios).
+export function parseCardInput(input: string, selectedProviderId: string): ParsedCard | null {
   const trimmed = input.trim()
-  const digits = trimmed.replace(/\s+/g, '')
-  if (REDEEM_CODE.test(digits)) return digits
 
-  let url: URL
+  let url: URL | null = null
   try {
     url = new URL(trimmed)
   } catch {
-    return null
+    url = null
   }
-  for (const provider of Object.values(PROVIDERS)) {
-    const code = url.searchParams.get(provider.balanceUrlParam)
-    if (code && REDEEM_CODE.test(code)) return code
+  if (url) {
+    const provider = Object.values(PROVIDERS).find((p) => p.host === url.hostname)
+    if (!provider) return null
+    const code = provider.codeFromUrl(url)
+    return code && provider.codePattern.test(code) ? { providerId: provider.id, redeemCode: code } : null
   }
-  return null
+
+  const provider = PROVIDERS[selectedProviderId]
+  if (!provider) return null
+  const code = trimmed.replace(/\s+/g, '')
+  return provider.codePattern.test(code) ? { providerId: provider.id, redeemCode: code } : null
 }

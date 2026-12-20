@@ -1,7 +1,7 @@
 // "Ver saldo": explicación de cómo volver, abrir la página y preguntar cuánto queda.
 import { currentBalance, formatMoney, looksTooHigh, parseAmountInput } from '../../shared/balance.ts'
 import type { GiftCard } from '../../shared/model.ts'
-import { balanceUrl } from '../../shared/providers.ts'
+import { balanceUrl, PROVIDERS } from '../../shared/providers.ts'
 import { openBalancePage } from '../balance-return.ts'
 import { noteBalance, type AppContext } from '../context.ts'
 import { routeHref } from '../router.ts'
@@ -17,10 +17,10 @@ export function startBalanceCheck(ctx: AppContext, card: GiftCard): void {
 }
 
 // Dibujo simple de la barra de arriba de Chrome con la X marcada.
-function closeButtonDrawing(): HTMLElement {
+function closeButtonDrawing(host: string): HTMLElement {
   return h('div', { class: 'x-drawing', attrs: { 'aria-hidden': 'true' } }, [
     h('span', { class: 'x-mark', text: '✕' }),
-    h('span', { class: 'x-bar', text: 'tienda.ohgiftcard.com.ar' }),
+    h('span', { class: 'x-bar', text: host }),
     h('span', { class: 'x-arrow', text: '⬅ tocá acá' }),
   ])
 }
@@ -41,7 +41,7 @@ export function explainerScreen(ctx: AppContext, id: string): HTMLElement {
   return screen('Antes de ver el saldo', [
     h('p', { class: 'body', text: 'Te voy a mostrar la página de la tarjeta.' }),
     h('p', { class: 'body strong', text: 'Para volver acá, tocá la X de arriba a la izquierda, o el botón atrás de tu teléfono.' }),
-    closeButtonDrawing(),
+    closeButtonDrawing(PROVIDERS[card.providerId]?.host ?? ''),
     h('div', { class: 'actions' }, [
       bigButton('💳', 'Ver mi saldo', onContinue),
       h('label', { class: 'check', attrs: { for: 'no-mostrar' } }, [checkbox, ' No mostrar más esta explicación']),
