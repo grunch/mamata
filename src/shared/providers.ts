@@ -14,6 +14,9 @@ export interface Provider {
   balanceUrl: (code: string) => string
   // Saca el código de un link de "Consultar saldo" (ya se comprobó que es de este dominio).
   codeFromUrl: (url: URL) => string | null
+  // La página no toma el código del link y hay que escribirlo a mano: la app lo copia al
+  // portapapeles antes de abrirla para que solo haya que pegarlo.
+  pageAsksForCode: boolean
 }
 
 const OH_CODE = /^\d{16}$/
@@ -29,6 +32,8 @@ export const PROVIDERS: Record<string, Provider> = {
     codePattern: OH_CODE,
     balanceUrl: (code) => `https://tienda.ohgiftcard.com.ar/redeem?redeemCode=${encodeURIComponent(code)}`,
     codeFromUrl: (url) => url.searchParams.get('redeemCode'),
+    // La página recibe ?redeemCode= pero solo lo borra de la dirección: el campo arranca vacío.
+    pageAsksForCode: true,
   },
   okyapp: {
     id: 'okyapp',
@@ -40,6 +45,7 @@ export const PROVIDERS: Record<string, Provider> = {
     balanceUrl: (code) => `https://canjea.okyapp.com/vouchers/?=${code}`,
     // Se lee el texto crudo: searchParams convertiría los "+" en espacios.
     codeFromUrl: (url) => (url.search.startsWith('?=') ? url.search.slice(2) : null),
+    pageAsksForCode: false,
   },
 }
 
@@ -47,6 +53,11 @@ export function balanceUrl(card: GiftCard): string | null {
   const provider = PROVIDERS[card.providerId]
   if (!provider) return null
   return provider.balanceUrl(card.redeemCode)
+}
+
+// Si la página de saldo de esta tarjeta pide el número a mano (y por eso la app lo copia).
+export function pageAsksForCode(card: GiftCard): boolean {
+  return PROVIDERS[card.providerId]?.pageAsksForCode ?? false
 }
 
 export interface ParsedCard {

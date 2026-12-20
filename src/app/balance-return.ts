@@ -19,6 +19,12 @@ export function openBalancePage(
   open(url, '_blank', 'noopener')
 }
 
+// Copia sin esperar: la página se abre igual aunque no se pueda (navegador sin portapapeles,
+// permiso negado) y entonces el número se escribe a mano, como antes.
+export function copyToClipboard(text: string): void {
+  navigator.clipboard?.writeText(text).catch(() => undefined)
+}
+
 // Devuelve la tarjeta pendiente una sola vez ("Ahora no" no vuelve a preguntar).
 export function takePendingBalance(storage: Storage = sessionStorage): string | null {
   const cardId = storage.getItem(PENDING_KEY)

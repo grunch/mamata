@@ -1,8 +1,8 @@
 // "Ver saldo": explicación de cómo volver, abrir la página y preguntar cuánto queda.
 import { currentBalance, formatMoney, looksTooHigh, parseAmountInput } from '../../shared/balance.ts'
 import type { GiftCard } from '../../shared/model.ts'
-import { balanceUrl, PROVIDERS } from '../../shared/providers.ts'
-import { openBalancePage } from '../balance-return.ts'
+import { balanceUrl, pageAsksForCode, PROVIDERS } from '../../shared/providers.ts'
+import { copyToClipboard, openBalancePage } from '../balance-return.ts'
 import { noteBalance, type AppContext } from '../context.ts'
 import { routeHref } from '../router.ts'
 import { bigButton, h, screen } from '../ui.ts'
@@ -12,9 +12,13 @@ import { notFoundScreen } from './status.ts'
 export function startBalanceCheck(ctx: AppContext, card: GiftCard): void {
   const url = balanceUrl(card)
   if (!url) return
+  // Se copia dentro del mismo toque que abre la página, antes de que la tape.
+  if (pageAsksForCode(card)) copyToClipboard(card.redeemCode)
   ctx.go({ name: 'card', id: card.id })
   openBalancePage(url, card.id)
 }
+
+export const PASTE_HINT = 'En la página, mantené apretado donde dice «Número de tarjeta» y tocá «Pegar».'
 
 // Dibujo simple de la barra de arriba de Chrome con la X marcada.
 function closeButtonDrawing(host: string): HTMLElement {
@@ -40,6 +44,7 @@ export function explainerScreen(ctx: AppContext, id: string): HTMLElement {
 
   return screen('Antes de ver el saldo', [
     h('p', { class: 'body', text: 'Te voy a mostrar la página de la tarjeta.' }),
+    pageAsksForCode(card) && h('p', { class: 'body', text: `Ya copié el número de la tarjeta. ${PASTE_HINT}` }),
     h('p', { class: 'body strong', text: 'Para volver acá, tocá la X de arriba a la izquierda, o el botón atrás de tu teléfono.' }),
     closeButtonDrawing(PROVIDERS[card.providerId]?.host ?? ''),
     h('div', { class: 'actions' }, [
