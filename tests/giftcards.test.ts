@@ -35,6 +35,11 @@ describe('providers', () => {
     )
   })
 
+  it('says which balance pages ask for the code by hand, so the app copies it', () => {
+    expect(PROVIDERS.ohgiftcard?.pageAsksForCode).toBe(true)
+    expect(PROVIDERS.okyapp?.pageAsksForCode).toBe(false)
+  })
+
   it('encodes the code safely', () => {
     expect(balanceUrl({ ...card(), redeemCode: 'a&b' })).toContain('redeemCode=a%26b')
   })

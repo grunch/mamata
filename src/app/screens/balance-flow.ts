@@ -1,8 +1,8 @@
 // "Ver saldo": explicación de cómo volver, abrir la página y preguntar cuánto queda.
 import { currentBalance, formatMoney, looksTooHigh, parseAmountInput } from '../../shared/balance.ts'
 import type { GiftCard } from '../../shared/model.ts'
-import { balanceUrl, PROVIDERS } from '../../shared/providers.ts'
-import { openBalancePage } from '../balance-return.ts'
+import { balanceUrl, pageAsksForCode, PROVIDERS } from '../../shared/providers.ts'
+import { canCopy, copyToClipboard, openBalancePage } from '../balance-return.ts'
 import { noteBalance, type AppContext } from '../context.ts'
 import { routeHref } from '../router.ts'
 import { bigButton, h, screen } from '../ui.ts'
@@ -12,8 +12,28 @@ import { notFoundScreen } from './status.ts'
 export function startBalanceCheck(ctx: AppContext, card: GiftCard): void {
   const url = balanceUrl(card)
   if (!url) return
+  // Se copia dentro del mismo toque que abre la página, antes de que la tape.
+  if (pageAsksForCode(card)) copyToClipboard(card.redeemCode)
   ctx.go({ name: 'card', id: card.id })
   openBalancePage(url, card.id)
+}
+
+const PASTE_HINT = 'En la página, mantené apretado donde dice «Número de tarjeta» y tocá «Pegar».'
+
+// El número en grupos de cuatro, como está impreso en la tarjeta.
+function spacedCode(code: string): string {
+  return code.replace(/(.{4})(?=.)/g, '$1 ')
+}
+
+// Qué decir del número en la pantalla de la tarjeta y en la explicación, si la página lo pide
+// a mano. Siempre se muestra el número: la copia puede fallar sin que la app se entere a tiempo.
+export function codeHint(card: GiftCard, where: 'card' | 'explainer'): string | null {
+  if (!pageAsksForCode(card)) return null
+  const number = spacedCode(card.redeemCode)
+  if (!canCopy()) return `En la página, escribí el número de la tarjeta donde dice «Número de tarjeta»: ${number}`
+  return where === 'card'
+    ? `Al tocar «Ver saldo» copio el número de la tarjeta para que lo pegues en la página. El número es ${number}.`
+    : `Cuando toques «Ver mi saldo» voy a copiar el número de la tarjeta. ${PASTE_HINT} Si no se pega, escribilo: ${number}`
 }
 
 // Dibujo simple de la barra de arriba de Chrome con la X marcada.
@@ -29,6 +49,7 @@ export function explainerScreen(ctx: AppContext, id: string): HTMLElement {
   const card = findCard(ctx, id)
   if (!card) return notFoundScreen('No encontré esa tarjeta.')
   const checkbox = h('input', { attrs: { type: 'checkbox', id: 'no-mostrar' } })
+  const hint = codeHint(card, 'explainer')
 
   // Abrir primero, dentro del mismo toque: si se espera a guardar, el navegador puede
   // bloquear la pestaña nueva. Si la preferencia no se guarda, la explicación vuelve a
@@ -40,6 +61,7 @@ export function explainerScreen(ctx: AppContext, id: string): HTMLElement {
 
   return screen('Antes de ver el saldo', [
     h('p', { class: 'body', text: 'Te voy a mostrar la página de la tarjeta.' }),
+    hint && h('p', { class: 'body', text: hint }),
     h('p', { class: 'body strong', text: 'Para volver acá, tocá la X de arriba a la izquierda, o el botón atrás de tu teléfono.' }),
     closeButtonDrawing(PROVIDERS[card.providerId]?.host ?? ''),
     h('div', { class: 'actions' }, [

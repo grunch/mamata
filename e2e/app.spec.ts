@@ -92,14 +92,20 @@ async function comeBack(page: Page): Promise<void> {
 
 test.describe('app del usuario', () => {
   test.beforeEach(async ({ page }) => {
-    // window.open se reemplaza para registrar qué página se abrió sin salir del test.
+    // window.open y el portapapeles se reemplazan para registrar qué página se abrió y qué
+    // se copió sin salir del test ni pedir permisos.
     await page.addInitScript(() => {
       const opened: string[] = []
-      Object.assign(window, { __opened: opened })
+      const copied: string[] = []
+      Object.assign(window, { __opened: opened, __copied: copied })
       window.open = (url) => {
         opened.push(String(url))
         return null
       }
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: async (text: string) => void copied.push(text) },
+        configurable: true,
+      })
     })
   })
 
@@ -156,10 +162,16 @@ test.describe('app del usuario', () => {
 
     await page.getByRole('button', { name: 'Ver saldo' }).click()
     await expect(page.getByText('Para volver acá, tocá la X')).toBeVisible()
+    await expect(page.getByText('Cuando toques «Ver mi saldo» voy a copiar el número de la tarjeta.')).toBeVisible()
     await page.getByRole('button', { name: 'Ver mi saldo' }).click()
 
-    const opened = await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened)
+    const { opened, copied } = await page.evaluate(() => {
+      const w = window as unknown as { __opened: string[]; __copied: string[] }
+      return { opened: w.__opened, copied: w.__copied }
+    })
     expect(opened).toEqual(['https://tienda.ohgiftcard.com.ar/redeem?redeemCode=0000111122223333'])
+    // La página de oh! ignora el número del link: se copia para pegarlo.
+    expect(copied).toEqual(['0000111122223333'])
 
     await comeBack(page)
     await expect(page.getByRole('heading', { name: '¿Cuánto te queda en esta gift card?' })).toBeVisible()

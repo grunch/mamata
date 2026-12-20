@@ -19,6 +19,18 @@ export function openBalancePage(
   open(url, '_blank', 'noopener')
 }
 
+// Si este navegador puede copiar (solo existe en páginas seguras). Sin esto, las pantallas
+// piden escribir el número en vez de pegarlo.
+export function canCopy(): boolean {
+  return typeof navigator.clipboard?.writeText === 'function'
+}
+
+// Copia sin esperar: la página se abre igual aunque falle (por ejemplo, permiso negado). Para
+// ese caso las pantallas muestran siempre el número, para escribirlo si no se pega.
+export function copyToClipboard(text: string): void {
+  if (canCopy()) navigator.clipboard.writeText(text).catch(() => undefined)
+}
+
 // Devuelve la tarjeta pendiente una sola vez ("Ahora no" no vuelve a preguntar).
 export function takePendingBalance(storage: Storage = sessionStorage): string | null {
   const cardId = storage.getItem(PENDING_KEY)
