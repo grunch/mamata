@@ -346,6 +346,15 @@ describe('balance flow', () => {
     await flush()
   })
 
+  it('draws the address bar with the domain of the card provider', async () => {
+    expect(text(explainerScreen(await makeCtx(), 'g1').querySelector('.x-bar')!)).toBe('tienda.ohgiftcard.com.ar')
+
+    const content = sampleContent()
+    content.giftCards = content.giftCards.map((c) => ({ ...c, providerId: 'okyapp', redeemCode: 'UXQ3NjVaWTJ4a0Nq' }))
+    const el = explainerScreen(await makeCtx({ content }), 'g1')
+    expect(text(el.querySelector('.x-bar')!)).toBe('canjea.okyapp.com')
+  })
+
   it('saves only once when "Guardar" is tapped twice', async () => {
     const ctx = await makeCtx()
     const el = noteScreen(ctx, 'g1')
