@@ -233,6 +233,66 @@ describe('cards section', () => {
     expect(ctx.session.content.giftCards[0]?.adminBalances.at(-1)).toEqual({ amount: 90000, at: NOW })
   })
 
+  describe('balance link', () => {
+    function stubClipboard(writeText: (text: string) => Promise<void>) {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    }
+
+    // El link abre otra pestaña: el test solo mira lo que pasa en la app, sin navegar.
+    function tapBalanceLink(el: HTMLElement) {
+      const stopNavigation = (event: Event) => event.preventDefault()
+      document.addEventListener('click', stopNavigation)
+      try {
+        button(el, 'Ver saldo en la página').click()
+      } finally {
+        document.removeEventListener('click', stopNavigation)
+      }
+    }
+
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, 'clipboard')
+    })
+
+    it('copies the oh! Gift Card number, which its page does not take from the link', async () => {
+      const writeText = vi.fn(async () => undefined)
+      stubClipboard(writeText)
+      const ctx = makeCtx()
+      const el = mount(cardsSection(ctx))
+
+      tapBalanceLink(el)
+      await flush()
+
+      expect(writeText).toHaveBeenCalledWith('0000111122223333')
+      expect(ctx.toast).toHaveBeenCalledWith('Copié el número de la tarjeta: pegalo en la página.')
+    })
+
+    it('says where to find the number when it cannot be copied, without showing it', async () => {
+      stubClipboard(() => Promise.reject(new Error('sin permiso')))
+      const ctx = makeCtx()
+      const el = mount(cardsSection(ctx))
+
+      tapBalanceLink(el)
+      await flush()
+
+      expect(ctx.toast).toHaveBeenCalledWith('No pude copiar el número. Lo ves tocando «Editar».')
+    })
+
+    it('copies nothing for cards whose page takes the code from the link', async () => {
+      const writeText = vi.fn(async () => undefined)
+      stubClipboard(writeText)
+      const content = sampleContent()
+      const okyapp = { ...content, giftCards: [{ ...content.giftCards[0]!, providerId: 'okyapp', redeemCode: 'UXQ3NjVaWTJ4a0Nq' }] }
+      const ctx = makeCtx(okyapp)
+      const el = mount(cardsSection(ctx))
+
+      tapBalanceLink(el)
+      await flush()
+
+      expect(writeText).not.toHaveBeenCalled()
+      expect(ctx.toast).not.toHaveBeenCalled()
+    })
+  })
+
   it('sends a card to the trash', () => {
     const ctx = makeCtx()
 
