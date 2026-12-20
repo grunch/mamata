@@ -162,7 +162,7 @@ test.describe('app del usuario', () => {
 
     await page.getByRole('button', { name: 'Ver saldo' }).click()
     await expect(page.getByText('Para volver acá, tocá la X')).toBeVisible()
-    await expect(page.getByText('Ya copié el número de la tarjeta.')).toBeVisible()
+    await expect(page.getByText('Cuando toques «Ver mi saldo» voy a copiar el número de la tarjeta.')).toBeVisible()
     await page.getByRole('button', { name: 'Ver mi saldo' }).click()
 
     const { opened, copied } = await page.evaluate(() => {

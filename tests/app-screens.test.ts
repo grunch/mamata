@@ -480,10 +480,37 @@ describe('copying the card number', () => {
   })
 
   it('tells how to paste the number, on the card and in the explanation', async () => {
+    stubClipboard(async () => undefined)
     const ctx = await makeCtx()
 
     expect(text(cardScreen(ctx, 'g1'))).toContain('copio el número de la tarjeta')
     expect(text(explainerScreen(ctx, 'g1'))).toContain('tocá «Pegar»')
+  })
+
+  it('announces the copy as something that happens when tapping, not as done', async () => {
+    stubClipboard(async () => undefined)
+    const explainer = text(explainerScreen(await makeCtx(), 'g1'))
+
+    expect(explainer).toContain('Cuando toques «Ver mi saldo» voy a copiar el número de la tarjeta.')
+    expect(explainer).not.toContain('Ya copié')
+  })
+
+  it('always shows the number, to type it if pasting does not work', async () => {
+    stubClipboard(async () => undefined)
+    const ctx = await makeCtx()
+
+    expect(text(cardScreen(ctx, 'g1'))).toContain('0000 1111 2222 3333')
+    expect(text(explainerScreen(ctx, 'g1'))).toContain('Si no se pega, escribilo: 0000 1111 2222 3333')
+  })
+
+  it('asks to type the number when this browser cannot copy', async () => {
+    const ctx = await makeCtx()
+
+    for (const el of [cardScreen(ctx, 'g1'), explainerScreen(ctx, 'g1')]) {
+      expect(text(el)).toContain('escribí el número de la tarjeta')
+      expect(text(el)).toContain('0000 1111 2222 3333')
+      expect(text(el)).not.toMatch(/copi|Pegar/)
+    }
   })
 
   it('does not talk about pasting when nothing is copied', async () => {

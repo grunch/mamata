@@ -1,12 +1,12 @@
 import { currentBalance, balanceHistory, formatMoney, type BalanceEntry } from '../../shared/balance.ts'
 import { daysUntil, formatDayMonth, formatNoted } from '../../shared/dates.ts'
 import type { GiftCard } from '../../shared/model.ts'
-import { balanceUrl, pageAsksForCode, PROVIDERS } from '../../shared/providers.ts'
+import { balanceUrl, PROVIDERS } from '../../shared/providers.ts'
 import type { AppContext } from '../context.ts'
 import { asyncImage } from '../media.ts'
 import { routeHref } from '../router.ts'
 import { bigButton, bigLink, h, screen } from '../ui.ts'
-import { PASTE_HINT, startBalanceCheck } from './balance-flow.ts'
+import { codeHint, startBalanceCheck } from './balance-flow.ts'
 import { notFoundScreen } from './status.ts'
 
 const EXPIRY_WARNING_DAYS = 30
@@ -59,6 +59,7 @@ export function cardScreen(ctx: AppContext, id: string): HTMLElement {
   const provider = PROVIDERS[card.providerId]
   const expiry = expiryText(card, now)
   const canCheck = balanceUrl(card) !== null
+  const hint = canCheck ? codeHint(card, 'card') : null
 
   const onCheck = async () => {
     if (await ctx.store.getPref('skipBalanceExplainer')) startBalanceCheck(ctx, card)
@@ -77,9 +78,7 @@ export function cardScreen(ctx: AppContext, id: string): HTMLElement {
     provider && h('p', { class: 'provider', text: `Tarjeta ${provider.name}` }),
     h('div', { class: 'actions' }, [
       canCheck && bigButton('💳', 'Ver saldo', () => void onCheck()),
-      canCheck &&
-        pageAsksForCode(card) &&
-        h('p', { class: 'caption', text: `Al tocar «Ver saldo» copio el número de la tarjeta. ${PASTE_HINT}` }),
+      hint && h('p', { class: 'caption', text: hint }),
       bigLink('📋', 'Ver lo que fui anotando', routeHref({ name: 'card-history', id }), 'quiet'),
       bigLink('🎁', 'Ver todas las tarjetas', '#/tarjetas', 'quiet'),
     ]),
