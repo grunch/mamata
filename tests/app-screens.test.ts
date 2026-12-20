@@ -424,6 +424,76 @@ describe('balance flow', () => {
   })
 })
 
+describe('copying the card number', () => {
+  const OKYAPP_CARD = { providerId: 'okyapp', redeemCode: 'UXQ3NjVaWTJ4a0Nq' }
+
+  function withCard(patch: Partial<ReturnType<typeof sampleContent>['giftCards'][number]>) {
+    const content = sampleContent()
+    return { ...content, giftCards: [{ ...content.giftCards[0]!, ...patch }] }
+  }
+
+  function stubClipboard(writeText: (text: string) => Promise<void>) {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  }
+
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'clipboard')
+  })
+
+  it('copies the oh! Gift Card number before opening its page, which ignores it in the link', async () => {
+    const writeText = vi.fn(async () => undefined)
+    stubClipboard(writeText)
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+
+    button(explainerScreen(await makeCtx(), 'g1'), 'Ver mi saldo').click()
+
+    expect(writeText).toHaveBeenCalledWith('0000111122223333')
+    expect(open).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not copy anything when the page already takes the code from the link', async () => {
+    const writeText = vi.fn(async () => undefined)
+    stubClipboard(writeText)
+    vi.spyOn(window, 'open').mockReturnValue(null)
+
+    button(explainerScreen(await makeCtx({ content: withCard(OKYAPP_CARD) }), 'g1'), 'Ver mi saldo').click()
+
+    expect(writeText).not.toHaveBeenCalled()
+  })
+
+  it('still opens the page when the number cannot be copied', async () => {
+    stubClipboard(() => Promise.reject(new Error('sin permiso')))
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+
+    button(explainerScreen(await makeCtx(), 'g1'), 'Ver mi saldo').click()
+    await flush()
+
+    expect(open).toHaveBeenCalledTimes(1)
+  })
+
+  it('still opens the page on browsers without a clipboard', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+
+    button(explainerScreen(await makeCtx(), 'g1'), 'Ver mi saldo').click()
+
+    expect(open).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells how to paste the number, on the card and in the explanation', async () => {
+    const ctx = await makeCtx()
+
+    expect(text(cardScreen(ctx, 'g1'))).toContain('copio el número de la tarjeta')
+    expect(text(explainerScreen(ctx, 'g1'))).toContain('tocá «Pegar»')
+  })
+
+  it('does not talk about pasting when nothing is copied', async () => {
+    const ctx = await makeCtx({ content: withCard(OKYAPP_CARD) })
+
+    expect(text(cardScreen(ctx, 'g1'))).not.toContain('copio')
+    expect(text(explainerScreen(ctx, 'g1'))).not.toContain('Pegar')
+  })
+})
+
 describe('balance return', () => {
   it('returns the pending card only once', () => {
     const open = vi.fn()
