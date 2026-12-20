@@ -1,11 +1,26 @@
+import { copyToClipboard } from '../../app/balance-return.ts'
 import { h } from '../../app/ui.ts'
 import { currentBalance, formatMoney, parseAmountInput } from '../../shared/balance.ts'
 import type { GiftCard } from '../../shared/model.ts'
-import { balanceUrl, parseCardInput, PROVIDERS } from '../../shared/providers.ts'
+import { balanceUrl, pageAsksForCode, parseCardInput, PROVIDERS } from '../../shared/providers.ts'
 import type { AdminContext } from '../context.ts'
 import { addAdminBalance, moveToTrash, newId, upsert } from '../draft.ts'
 import { field, fileInput, formError, selectInput, showError, smallButton, textInput } from '../forms.ts'
 import { compressImage } from '../image.ts'
+
+// La página de oh! Gift Card no toma el número del link: se copia en el mismo toque que la
+// abre. El link sigue abriendo la página aunque no se pueda copiar.
+function balanceLink(ctx: AdminContext, card: GiftCard, url: string): HTMLElement {
+  const copyCode = async () => {
+    const copied = await copyToClipboard(card.redeemCode)
+    ctx.toast(copied ? 'Copié el número de la tarjeta: pegalo en la página.' : 'No pude copiar el número. Lo ves tocando «Editar».')
+  }
+  return h('a', {
+    text: 'Ver saldo en la página ↗',
+    attrs: { href: url, target: '_blank', rel: 'noopener noreferrer' },
+    on: pageAsksForCode(card) ? { click: () => void copyCode() } : {},
+  })
+}
 
 function cardForm(ctx: AdminContext, existing: GiftCard | null, onDone: () => void): HTMLElement {
   const label = textInput(existing?.label)
@@ -113,7 +128,7 @@ export function cardsSection(ctx: AdminContext): HTMLElement {
               class: 'hint',
               text: `${formatMoney(currentBalance(card, []).amount)} · vence ${card.expiresOn} · ••••${card.redeemCode.slice(-4)}`,
             }),
-            url && h('a', { text: 'Ver saldo en la página ↗', attrs: { href: url, target: '_blank', rel: 'noopener noreferrer' } }),
+            url && balanceLink(ctx, card, url),
             correctedBalance(ctx, card),
             h('div', { class: 'row' }, [
               smallButton('Editar', () => showForm(card)),

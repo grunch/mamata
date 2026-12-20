@@ -13,7 +13,7 @@ export function startBalanceCheck(ctx: AppContext, card: GiftCard): void {
   const url = balanceUrl(card)
   if (!url) return
   // Se copia dentro del mismo toque que abre la página, antes de que la tape.
-  if (pageAsksForCode(card)) copyToClipboard(card.redeemCode)
+  if (pageAsksForCode(card)) void copyToClipboard(card.redeemCode)
   ctx.go({ name: 'card', id: card.id })
   openBalancePage(url, card.id)
 }
